@@ -1,0 +1,24 @@
+-- Optional: let Supabase call the publisher once a minute (works on the free plan).
+-- Run this in the SQL editor AFTER the app is deployed. Replace both placeholders.
+-- Do not put this in a migration: it contains your app URL and a secret.
+--
+-- Alternatives that work just as well: Vercel Cron (Pro plan for per-minute
+-- schedules), an n8n Schedule Trigger, or any uptime pinger that can send a header.
+
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+select cron.schedule(
+  'fanout-publish',
+  '* * * * *',
+  $$
+  select net.http_post(
+    url := 'https://YOUR-APP-URL/api/cron/publish',
+    headers := jsonb_build_object('Authorization', 'Bearer YOUR_CRON_SECRET'),
+    timeout_milliseconds := 120000
+  );
+  $$
+);
+
+-- To stop it:    select cron.unschedule('fanout-publish');
+-- To inspect it: select * from cron.job_run_details order by start_time desc limit 20;
