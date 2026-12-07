@@ -1,12 +1,20 @@
 -- Optional: let Supabase call the publisher once a minute (works on the free plan).
--- Run this in the SQL editor AFTER the app is deployed. Replace both placeholders.
--- Do not put this in a migration: it contains your app URL and a secret.
+-- Run this in the SQL editor AFTER the app is deployed. Replace YOUR-APP-URL.
 --
--- Alternatives that work just as well: Vercel Cron (Pro plan for per-minute
--- schedules), an n8n Schedule Trigger, or any uptime pinger that can send a header.
+-- The job authenticates with a random secret that lives in
+-- public.instance_secrets. The app reads the same row with its service key,
+-- so there is nothing to copy into the app's environment.
+--
+-- Alternatives that work just as well: Vercel Cron (paid plan for per-minute
+-- schedules), an n8n Schedule Trigger, or any pinger that can send
+-- "Authorization: Bearer <CRON_SECRET>" with the CRON_SECRET you set on the app.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
+
+insert into public.instance_secrets (key, value)
+values ('cron_secret', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (key) do nothing;
 
 select cron.schedule(
   'fanout-publish',
@@ -14,7 +22,10 @@ select cron.schedule(
   $$
   select net.http_post(
     url := 'https://YOUR-APP-URL/api/cron/publish',
-    headers := jsonb_build_object('Authorization', 'Bearer YOUR_CRON_SECRET'),
+    headers := jsonb_build_object(
+      'Authorization',
+      'Bearer ' || (select value from public.instance_secrets where key = 'cron_secret')
+    ),
     timeout_milliseconds := 120000
   );
   $$
@@ -22,3 +33,6 @@ select cron.schedule(
 
 -- To stop it:    select cron.unschedule('fanout-publish');
 -- To inspect it: select * from cron.job_run_details order by start_time desc limit 20;
+-- To rotate:     update public.instance_secrets
+--                set value = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+--                where key = 'cron_secret';

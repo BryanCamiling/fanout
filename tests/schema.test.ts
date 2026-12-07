@@ -210,6 +210,29 @@ describe("secrets", () => {
     await expect(asUser(ids.alice, (tx) => tx.query("select public.fail_stale_targets()"))).rejects.toThrow(/permission denied/);
   });
 
+  it("keeps the RLS helper functions away from signed-out visitors", async () => {
+    await expect(asUser(null, (tx) => tx.query("select public.is_member($1)", [ids.acme]))).rejects.toThrow(/permission denied/);
+    await expect(asUser(null, (tx) => tx.query("select public.shares_workspace($1)", [ids.alice]))).rejects.toThrow(/permission denied/);
+    const member = await asUser(ids.alice, (tx) => tx.query<{ ok: boolean }>("select public.is_member($1) as ok", [ids.acme]));
+    expect(member.rows[0]!.ok).toBe(true);
+    const outsider = await asUser(ids.bob, (tx) => tx.query<{ ok: boolean }>("select public.is_member($1) as ok", [ids.acme]));
+    expect(outsider.rows[0]!.ok).toBe(false);
+  });
+
+  it("still creates profiles after trigger functions are locked down", async () => {
+    await expect(asUser(ids.alice, (tx) => tx.query("select public.handle_new_user()"))).rejects.toThrow();
+    const count = await db.query<{ n: number }>("select count(*)::int as n from public.profiles");
+    expect(count.rows[0]!.n).toBe(3);
+  });
+
+  it("keeps instance secrets readable by the service role only", async () => {
+    await db.query("insert into public.instance_secrets (key, value) values ('cron_secret', 'abc') on conflict (key) do nothing");
+    await expect(asUser(ids.alice, (tx) => tx.query("select * from public.instance_secrets"))).rejects.toThrow(/permission denied/);
+    await expect(asUser(null, (tx) => tx.query("select * from public.instance_secrets"))).rejects.toThrow(/permission denied/);
+    const forService = await asService((tx) => tx.query("select value from public.instance_secrets where key = 'cron_secret'"));
+    expect(forService.rows).toHaveLength(1);
+  });
+
   it("lets the service role read secrets and claim work", async () => {
     const secrets = await asService((tx) => tx.query("select channel_id from public.channel_secrets"));
     expect(secrets.rows).toHaveLength(2);

@@ -49,8 +49,9 @@ export const serverEnv = {
   get tokenEncryptionKey() {
     return required("TOKEN_ENCRYPTION_KEY");
   },
+  /** Optional. The Supabase pg_cron job authenticates with a database-held secret instead. */
   get cronSecret() {
-    return required("CRON_SECRET");
+    return optional("CRON_SECRET");
   },
 
   meta: {

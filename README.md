@@ -4,7 +4,7 @@ Write a post once and publish it to Facebook, Instagram, LinkedIn, X, TikTok and
 
 Fanout is an independent project. It is not affiliated with, and shares no code with, Postiz, Buffer or any other scheduler.
 
-> **Status: 0.1, pre-release.** The code builds, and 80 automated tests cover the content rules, token encryption, the request each platform integration sends, and the database security model. The platform integrations have **not** yet been exercised against the live APIs, because that needs your own developer apps. Follow the staging checklist in [docs/deployment.md](docs/deployment.md) before trusting it with real accounts.
+> **Status: 0.1, pre-release.** The code builds, and 87 automated tests cover the content rules, token encryption, the request each platform integration sends, and the database security model. The platform integrations have **not** yet been exercised against the live APIs, because that needs your own developer apps. Follow the staging checklist in [docs/deployment.md](docs/deployment.md) before trusting it with real accounts.
 
 ## What it does
 
@@ -33,12 +33,12 @@ The data model is the same in all three, so you can change mode later without a 
 Requirements: Node 20.9 or newer and a Supabase project (the free plan is fine).
 
 ```bash
-git clone <your-fork-url> fanout && cd fanout
+git clone https://github.com/BryanCamiling/fanout.git && cd fanout
 npm install
 cp .env.example .env.local
 ```
 
-1. In Supabase, run `supabase/migrations/20261207000000_init.sql` (SQL editor, or `supabase db push`).
+1. In Supabase, run the files in `supabase/migrations/` in name order (SQL editor, or `supabase db push`).
 2. Fill in `.env.local`: the three Supabase values, `APP_URL=http://localhost:3000`, and generated values for `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET`.
 3. Start it:
 

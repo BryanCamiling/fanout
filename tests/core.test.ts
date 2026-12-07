@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { isCronAuthorized } from "@/lib/cron-auth";
 import { decryptWith, encryptWith, parseKey, pkceChallenge, sha256 } from "@/lib/crypto";
 import { byteRanges } from "@/lib/providers/server/media-source";
 import { tiktokChunks } from "@/lib/providers/server/tiktok";
@@ -210,5 +211,45 @@ describe("helpers", () => {
   it("recognises uuids", () => {
     expect(isUuid("3f2b1c9e-8a4d-4e7b-9c1a-0d2e4f6a8b1c")).toBe(true);
     expect(isUuid("3f2b1c9e")).toBe(false);
+  });
+});
+
+describe("publish endpoint authorization", () => {
+  const envSecret = "env-secret-0123456789abcdef";
+  const dbSecret = "db-secret-fedcba9876543210";
+  const fromDb = async () => dbSecret;
+  const noDb = async () => null;
+
+  it("accepts the environment secret without touching the database", async () => {
+    let lookups = 0;
+    const counting = async () => {
+      lookups += 1;
+      return dbSecret;
+    };
+    expect(await isCronAuthorized(`Bearer ${envSecret}`, envSecret, counting)).toBe(true);
+    expect(lookups).toBe(0);
+  });
+
+  it("accepts the database-held secret, with or without an environment secret", async () => {
+    expect(await isCronAuthorized(`Bearer ${dbSecret}`, envSecret, fromDb)).toBe(true);
+    expect(await isCronAuthorized(`Bearer ${dbSecret}`, undefined, fromDb)).toBe(true);
+  });
+
+  it("rejects wrong, missing and malformed credentials", async () => {
+    expect(await isCronAuthorized(null, envSecret, fromDb)).toBe(false);
+    expect(await isCronAuthorized("", envSecret, fromDb)).toBe(false);
+    expect(await isCronAuthorized(`Bearer ${envSecret}x`, envSecret, fromDb)).toBe(false);
+    expect(await isCronAuthorized(`Basic ${envSecret}`, envSecret, fromDb)).toBe(false);
+    expect(await isCronAuthorized(envSecret, envSecret, fromDb)).toBe(false);
+    expect(await isCronAuthorized("Bearer short", "short", fromDb)).toBe(false);
+  });
+
+  it("fails closed when nothing is configured or the lookup breaks", async () => {
+    expect(await isCronAuthorized("Bearer anything-long-enough-000", undefined, noDb)).toBe(false);
+    expect(await isCronAuthorized("Bearer undefined-undefined-0", undefined, noDb)).toBe(false);
+    const broken = async () => {
+      throw new Error("database unreachable");
+    };
+    expect(await isCronAuthorized(`Bearer ${dbSecret}`, undefined, broken)).toBe(false);
   });
 });

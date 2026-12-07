@@ -7,23 +7,23 @@ Nothing in this repository deploys itself. The path below sets up a staging copy
 **Supabase**
 
 1. Create a project for staging (a separate project from production, not a shared one).
-2. Apply `supabase/migrations/20261207000000_init.sql` with `supabase db push` or by pasting it into the SQL editor. It creates the tables, row level security policies, publisher functions and a private `media` storage bucket.
+2. Apply the files in `supabase/migrations/` in name order, with `supabase db push` or by pasting them into the SQL editor. They create the tables, row level security policies, publisher functions and a private `media` storage bucket.
 3. Copy the project URL, the publishable key and the secret key.
 4. Auth settings: set the Site URL to the staging app URL. For `selfhost` and `agency` modes you can turn off "Allow new users to sign up", because Fanout creates accounts for the first user and for invited users itself. For `saas` mode leave signups on, add `<APP_URL>/auth/confirm` to the redirect URLs, and configure SMTP so confirmation emails are delivered.
 
 **App (Vercel or any Node host)**
 
 1. Import the repository. Framework preset: Next.js.
-2. Set the environment variables from `.env.example`. Generate fresh values for `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET`. Set `APP_URL` to the staging URL and choose `APP_MODE`.
+2. Set the environment variables from `.env.example`. Generate a fresh `TOKEN_ENCRYPTION_KEY`. Set `APP_URL` to the staging URL and choose `APP_MODE`.
 3. Deploy, open `/signup`, and create the first account. It becomes the instance admin.
 
 **Scheduler**
 
-The publisher runs when something calls `GET` or `POST /api/cron/publish` with `Authorization: Bearer <CRON_SECRET>`. Call it once a minute. Pick one:
+The publisher runs when something calls `GET` or `POST /api/cron/publish` with `Authorization: Bearer <secret>`. Call it once a minute. Pick one:
 
-- Supabase `pg_cron` + `pg_net`: see `supabase/cron.sql.example`. Free.
-- Vercel Cron: add a `crons` entry for `/api/cron/publish` in `vercel.json`. Vercel sends the `CRON_SECRET` header for you. Per-minute schedules need a paid plan.
-- n8n: Schedule Trigger → HTTP Request with the header above.
+- Supabase `pg_cron` + `pg_net`: run `supabase/cron.sql.example`. Free, and nothing to copy: the job sends a secret stored in the database, and the app checks it against the same row.
+- Vercel Cron: set `CRON_SECRET` and add a `crons` entry for `/api/cron/publish` in `vercel.json`. Vercel sends the header for you. Per-minute schedules need a paid plan.
+- n8n or any other scheduler: set `CRON_SECRET` and send it in the header.
 
 Overlapping calls are safe. Each run claims work atomically in Postgres, so two runs never publish the same target.
 
@@ -51,7 +51,7 @@ Repeat step 1 with a new Supabase project, new secrets and the production URL. U
 Before opening it to anyone:
 
 - [ ] `TOKEN_ENCRYPTION_KEY` is stored somewhere you can recover it. Losing it means every channel must be reconnected.
-- [ ] The secret key and `CRON_SECRET` exist only in the host's environment settings.
+- [ ] The Supabase secret key (and `CRON_SECRET`, if you set one) exist only in the host's environment settings.
 - [ ] Platform apps have the review status your use needs (see the table in `docs/providers.md`).
 - [ ] Supabase backups are on.
 
