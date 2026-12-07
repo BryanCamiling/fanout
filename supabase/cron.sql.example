@@ -10,7 +10,7 @@
 -- "Authorization: Bearer <CRON_SECRET>" with the CRON_SECRET you set on the app.
 
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 insert into public.instance_secrets (key, value)
 values ('cron_secret', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
